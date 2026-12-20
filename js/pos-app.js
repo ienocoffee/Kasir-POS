@@ -201,7 +201,6 @@ function computeTotals() {
   const promoId = document.getElementById('selected-promo').value;
 
   if (promoId) {
-    // Jika kasir memilih promo manual dari dropdown
     const pr = (PosCloudData.promos || []).find(x => x.id === promoId);
     if (pr) {
       if (pr.type === 'all' || pr.type === 'bundle') {
@@ -220,7 +219,6 @@ function computeTotals() {
       }
     }
   } else if (activeOnlineOrderMeta && Number(activeOnlineOrderMeta.presetDiscount) > 0) {
-    // Gunakan potongan promo yang sudah terpakai di Aplikasi Pesan Cepat
     discount = Number(activeOnlineOrderMeta.presetDiscount);
   }
 
@@ -371,7 +369,6 @@ async function loadOnlineOrderToCart(txId) {
     };
   });
 
-  // Hitung potongan promo dari pesanan Pesan Cepat agar total bayar tetap sesuai yang dibayar pelanggan
   const rawSubtotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
   const savedDiscount = Number(tx.discount || 0) > 0
     ? Number(tx.discount)
@@ -509,15 +506,43 @@ async function processAndPrintOrder() {
   showToast('Transaksi selesai dan struk 58mm dicetak.');
 }
 
+function getFilteredMonthlyTransactions() {
+  const list = PosCloudData.transactions || [];
+  const monthInput = document.getElementById('filter-history-month');
+  if (!monthInput) return list;
+
+  if (!monthInput.value) {
+    const now = new Date();
+    monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  const [yearStr, monthStr] = monthInput.value.split('-');
+  const targetYear = Number(yearStr);
+  const targetMonth = Number(monthStr);
+
+  return list.filter(tx => {
+    const rawDate = String(tx.date || '');
+    const matchId = rawDate.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+    if (matchId) {
+      return Number(matchId[2]) === targetMonth && Number(matchId[3]) === targetYear;
+    }
+    const parsed = new Date(rawDate);
+    if (!isNaN(parsed.getTime())) {
+      return (parsed.getMonth() + 1) === targetMonth && parsed.getFullYear() === targetYear;
+    }
+    return true;
+  });
+}
+
 function renderHistoryTable() {
   const tbody = document.getElementById('history-tbody');
-  const list = PosCloudData.transactions || [];
+  const list = getFilteredMonthlyTransactions();
   if (list.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="9" class="muted">Belum ada riwayat transaksi.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" class="muted">Belum ada transaksi pada bulan yang dipilih.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = list.map((tx, idx) => `
+  tbody.innerHTML = list.map(tx => `
     <tr>
       <td><strong>${tx.id}</strong></td>
       <td>${tx.date}</td>
@@ -527,13 +552,13 @@ function renderHistoryTable() {
       <td>${(tx.items || []).map(i => `${i.name} (${i.qty}x)`).join(', ')}</td>
       <td>${tx.payType || '-'}</td>
       <td><strong>${formatRp(tx.total)}</strong></td>
-      <td><button class="btn btn-outline btn-xs" onclick="reprintHistoryTx(${idx})">Cetak Ulang</button></td>
+      <td><button class="btn btn-outline btn-xs" onclick="reprintHistoryById('${tx.id}')">Cetak Ulang</button></td>
     </tr>
   `).join('');
 }
 
-async function reprintHistoryTx(idx) {
-  const tx = (PosCloudData.transactions || [])[idx];
+async function reprintHistoryById(txId) {
+  const tx = (PosCloudData.transactions || []).find(t => String(t.id) === String(txId));
   if (!tx) return;
   const text = formatReceiptText58mm(tx);
   const ok = await printEscPos58mm(text);
@@ -544,24 +569,53 @@ async function reprintHistoryTx(idx) {
 }
 
 function downloadTransactionsCSV() {
-  const list = PosCloudData.transactions || [];
-  const headers = ['No_Struk', 'Waktu', 'Sumber', 'Nama_Pelanggan', 'No_WA', 'Waktu_Ambil', 'Item', 'Total'];
-  const rows = list.map(t => [
-    t.id,
-    `"${t.date}"`,
-    `"${t.channel || 'Kasir POS'}"`,
-    `"${t.customerName || '-'}"`,
-    `"${t.waNumber || '-'}"`,
-    `"${t.pickupTime || '-'}"`,
-    `"${(t.items || []).map(i => `${i.name} x${i.qty}`).join('; ')}"`,
-    t.total || 0
-  ]);
+  const list = getFilteredMonthlyTransactions();
+  if (list.length === 0) {
+    showToast('Tidak ada data transaksi pada bulan yang dipilih untuk diunduh.');
+    return;
+  }
+
+  const monthLabel = document.getElementById('filter-history-month')?.value || new Date().toISOString().slice(0, 7);
+  const headers = ['No_Struk', 'Waktu', 'Sumber', 'Kasir', 'Nama_Pelanggan', 'No_WA', 'Waktu_Ambil', 'Item', 'Subtotal', 'Diskon', 'HPP_Modal', 'Total_Bayar', 'Laba_Kotor'];
+
+  let sumOmzet = 0;
+  let sumHpp = 0;
+
+  const rows = list.map(t => {
+    const sub = Number(t.subtotal || t.total || 0);
+    const disc = Number(t.discount || 0);
+    const hpp = Number(t.totalHpp || 0);
+    const tot = Number(t.total || 0);
+    const laba = tot - hpp;
+    sumOmzet += tot;
+    sumHpp += hpp;
+
+    return [
+      t.id,
+      `"${t.date}"`,
+      `"${t.channel || 'Kasir POS'}"`,
+      `"${t.cashier || '-'}"`,
+      `"${t.customerName || '-'}"`,
+      `"${t.waNumber || '-'}"`,
+      `"${t.pickupTime || '-'}"`,
+      `"${(t.items || []).map(i => `${i.name} x${i.qty}`).join('; ')}"`,
+      sub,
+      disc,
+      hpp,
+      tot,
+      laba
+    ];
+  });
+
+  rows.push(['', '', '', '', '', '', '', 'TOTAL BULANAN', '', '', sumHpp, sumOmzet, sumOmzet - sumHpp]);
+
   const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `Riwayat_Kasir_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `Laporan_Bulanan_Kasir_${monthLabel}.csv`;
   a.click();
+  showToast('Laporan bulanan ' + monthLabel + ' berhasil diunduh.');
 }
 
 function renderPromoPage() {

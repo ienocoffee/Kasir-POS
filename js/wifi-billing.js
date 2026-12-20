@@ -1,8 +1,8 @@
 // 1. TEMPELKAN URL WEB APP GOOGLE APPS SCRIPT WIFI ANDA DI SINI (berakhiran /exec):
-const WIFI_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwiCRrIRvSAVH8rXJ9xnI_uiA60CrsMlQZcfW56TBK6-PHaKmXe1Av5xDsOclRb2Fgs/exec';
+const WIFI_WEB_APP_URL = 'https://google.com';
 
 // 2. MASUKKAN API KEY KASIR YANG SAMA DENGAN PENGATURAN DI APLIKASI WIFI:
-const WIFI_API_KEY = '1UqU1hTdt3G9p9QgH5DyI1KQ';
+const WIFI_API_KEY = 'TEMPEL_API_KEY_KASIR_WIFI_ANDA';
 
 let currentWifiCustomer = null;
 
@@ -12,7 +12,6 @@ function getWifiScriptUrl() {
   return url;
 }
 
-// Mengecek tagihan berdasarkan ID Pelanggan ke endpoint ?action=getPelanggan
 async function checkWifiBill() {
   const custId = (document.getElementById('wifi-cust-id').value || '').trim();
   if (!custId) {
@@ -60,7 +59,6 @@ async function checkWifiBill() {
       showToast('Respons Google Sheet WiFi tidak sesuai. Pastikan akses Web App diatur ke "Siapa saja (Anyone)".');
     }
   } catch (err) {
-    console.error('Error koneksi WiFi:', err);
     showToast('Gagal terhubung ke Google Sheet WiFi: ' + (err.message || 'Cek koneksi/URL'));
   } finally {
     btn.disabled = false;
@@ -105,7 +103,6 @@ function updateWifiChange() {
   document.getElementById('wifi-cash-change').value = formatRp(change);
 }
 
-// Mengirim action: "konfirmasiKasir" ke Integrasi.gs WiFi & mencetak struk 58mm
 async function payAndPrintWifiBill() {
   if (!currentWifiCustomer) return;
 
@@ -160,7 +157,6 @@ async function payAndPrintWifiBill() {
   btn.disabled = false;
   btn.textContent = 'Proses Bayar Lunas & Cetak Struk';
 
-  // Susun dan cetak struk pembayaran WiFi ukuran 58mm
   const s = PosCloudData.settings || {};
   const line = '--------------------------------\n';
   let receipt = '';
