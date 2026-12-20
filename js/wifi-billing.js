@@ -1,6 +1,6 @@
 // MASUKKAN URL WEB APP & API KEY DARI PENGATURAN APLIKASI WIFI ANDA:
-const WIFI_WEB_APP_URL = 'https://google.com';
-const WIFI_API_KEY = 'GANTI_DENGAN_API_KEY_KASIR_WIFI';
+const WIFI_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwiCRrIRvSAVH8rXJ9xnI_uiA60CrsMlQZcfW56TBK6-PHaKmXe1Av5xDsOclRb2Fgs/exec';
+const WIFI_API_KEY = '1UqU1hTdt3G9p9QgH5DyI1KQ';
 
 let currentWifiCustomer = null;
 
