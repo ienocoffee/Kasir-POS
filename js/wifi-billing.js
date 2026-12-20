@@ -1,12 +1,15 @@
-// MASUKKAN URL WEB APP & API KEY DARI PENGATURAN APLIKASI WIFI ANDA:
-const WIFI_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwiCRrIRvSAVH8rXJ9xnI_uiA60CrsMlQZcfW56TBK6-PHaKmXe1Av5xDsOclRb2Fgs/exec';
-const WIFI_API_KEY = '1UqU1hTdt3G9p9QgH5DyI1KQ';
+// 1. TEMPELKAN URL WEB APP GOOGLE APPS SCRIPT WIFI ANDA DI SINI:
+const WIFI_WEB_APP_URL = 'https://google.com';
+
+// 2. MASUKKAN API KEY KASIR YANG SAMA DENGAN PENGATURAN DI APLIKASI WIFI:
+const WIFI_API_KEY = 'TEMPEL_API_KEY_KASIR_WIFI_ANDA';
 
 let currentWifiCustomer = null;
 
 function getWifiScriptUrl() {
-  if (!WIFI_WEB_APP_URL || WIFI_WEB_APP_URL.includes('GANTI_DENGAN_URL')) return '';
-  return WIFI_WEB_APP_URL.trim();
+  const url = String(WIFI_WEB_APP_URL || '').trim();
+  if (!url || url.includes('TEMPEL_ID_DEPLOYMENT')) return '';
+  return url;
 }
 
 // Mengecek tagihan berdasarkan ID Pelanggan ke endpoint ?action=getPelanggan
@@ -19,7 +22,7 @@ async function checkWifiBill() {
 
   const url = getWifiScriptUrl();
   if (!url) {
-    showToast('Isi variabel WIFI_WEB_APP_URL di file js/wifi-billing.js terlebih dahulu.');
+    showToast('Isi WIFI_WEB_APP_URL dengan URL Web App Apps Script WiFi Anda di js/wifi-billing.js.');
     return;
   }
 
@@ -28,7 +31,11 @@ async function checkWifiBill() {
   btn.textContent = 'Mengecek...';
 
   try {
-    const res = await fetch(`${url}?action=getPelanggan&t=${Date.now()}`);
+    const separator = url.includes('?') ? '&' : '?';
+    const res = await fetch(`${url}${separator}action=getPelanggan&t=${Date.now()}`, {
+      method: 'GET',
+      redirect: 'follow'
+    });
     const list = await res.json();
 
     if (Array.isArray(list)) {
@@ -50,10 +57,11 @@ async function checkWifiBill() {
         showToast('ID Pelanggan WiFi ' + custId + ' tidak ditemukan.');
       }
     } else {
-      showToast('Format data dari server WiFi tidak valid.');
+      showToast('Respons Google Sheet WiFi tidak sesuai. Pastikan akses Web App diatur ke "Siapa saja (Anyone)".');
     }
   } catch (err) {
-    showToast('Gagal terhubung ke Google Sheet WiFi.');
+    console.error('Error koneksi WiFi:', err);
+    showToast('Gagal terhubung ke Google Sheet WiFi: ' + (err.message || 'Cek koneksi/URL'));
   } finally {
     btn.disabled = false;
     btn.textContent = 'Cek Tagihan';
@@ -123,8 +131,9 @@ async function payAndPrintWifiBill() {
   const paidDate = new Date().toLocaleString('id-ID');
 
   try {
-    const res = await fetch(url, {
+    await fetch(url, {
       method: 'POST',
+      mode: 'no-cors',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'konfirmasiKasir',
@@ -133,22 +142,8 @@ async function payAndPrintWifiBill() {
         kasir: cashierName + ' - ' + payMethod
       })
     });
-
-    const json = await res.json();
-    if (json.status === 'UNAUTHORIZED') {
-      showToast('API Key WiFi salah! Periksa variabel WIFI_API_KEY di js/wifi-billing.js.');
-      btn.disabled = false;
-      btn.textContent = 'Proses Bayar Lunas & Cetak Struk';
-      return;
-    }
-    if (json.status !== 'OK' && json.status !== 'SUDAH_LUNAS') {
-      showToast(json.message || 'Gagal memproses pelunasan WiFi.');
-      btn.disabled = false;
-      btn.textContent = 'Proses Bayar Lunas & Cetak Struk';
-      return;
-    }
   } catch (err) {
-    showToast('Gagal terhubung ke server WiFi.');
+    showToast('Gagal mengirim pelunasan ke server WiFi.');
     btn.disabled = false;
     btn.textContent = 'Proses Bayar Lunas & Cetak Struk';
     return;
