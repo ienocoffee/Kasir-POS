@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kasir POS Fullscreen - Coffee Shop</title>
+  <link rel="stylesheet" href="css/pos.css?v=6" />
+</head>
+<body>
+  <div id="pos-login-screen" class="login-overlay">
+    <div class="login-card">
+      <div class="brand-area">
+        <img id="login-logo" src="" class="shop-logo hidden" alt="Logo" />
+        <div id="login-logo-fallback" class="brand-badge">KASIR POS</div>
+        <h2 id="login-shop-title">IENO COFFEE POS</h2>
+        <p class="muted small">Masukkan PIN Karyawan untuk Absen dan Masuk Kasir</p>
+      </div>
+      <form id="pin-login-form">
+        <div class="form-group">
+          <label>PIN Kasir</label>
+          <input type="password" id="kasir-pin-input" maxlength="6" placeholder="Contoh: 1122" required />
+        </div>
+        <p id="pin-error" class="error-text hidden">PIN karyawan tidak ditemukan!</p>
+        <button type="submit" class="btn btn-primary btn-block">Masuk Kasir & Catat Absensi</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="pos-app" class="app-shell hidden">
+    <!-- POPUP NOTIFIKASI MEMANJANG MELAYANG DI ATAS -->
+    <div id="top-alerts-stack" class="top-alerts-stack">
+      <div id="banner-online-order" class="alert-banner alert-order hidden">
+        <div class="alert-content">
+          <strong id="banner-order-text">Ada pesanan baru dari Aplikasi Pesan Cepat!</strong>
+        </div>
+        <div class="alert-actions">
+          <button class="btn btn-light btn-sm" onclick="switchPage('pesan-cepat')">Cek Pesan Cepat</button>
+          <button class="btn-dismiss" onclick="dismissOrderBanner()">Tutup</button>
+        </div>
+      </div>
+
+      <div id="banner-low-stock" class="alert-banner alert-stock hidden">
+        <div class="alert-content">
+          <span><strong>Peringatan Stok Bahan Menipis:</strong> <span id="banner-stock-list"></span></span>
+        </div>
+        <div class="alert-actions">
+          <button class="btn-dismiss" onclick="dismissStockBanner()">Tutup</button>
+        </div>
+      </div>
+    </div>
+
+    <header class="topbar">
+      <div class="topbar-left">
+        <img id="header-logo" src="" class="shop-logo-sm hidden" alt="Logo" />
+        <div>
+          <strong id="header-shop-name">IENO COFFEE</strong>
+          <div class="small text-light">Kasir: <b id="active-cashier-name">-</b></div>
+        </div>
+      </div>
+
+      <nav class="top-nav-tabs">
+        <button class="top-tab active" data-page="kasir" onclick="switchPage('kasir')">Kasir POS</button>
+        <button class="top-tab" data-page="pesan-cepat" onclick="switchPage('pesan-cepat')">
+          Pesan Cepat <span id="badge-online-count" class="tab-badge hidden">0</span>
+        </button>
+        <button class="top-tab" data-page="bayar-wifi" onclick="switchPage('bayar-wifi')">Bayar WiFi</button>
+        <button class="top-tab" data-page="riwayat" onclick="switchPage('riwayat')">Riwayat Transaksi</button>
+        <button class="top-tab" data-page="promo" onclick="switchPage('promo')">Promo HPP</button>
+      </nav>
+
+      <div class="topbar-right">
+        <button id="btn-bt-printer" class="btn btn-light btn-sm" onclick="connectBluetoothPrinter()">Printer BT 58mm</button>
+        <button class="btn btn-light btn-sm" onclick="toggleFullScreen()">Full Layar</button>
+        <button class="btn btn-light btn-sm" onclick="syncPosData(true)">Sync Data</button>
+        <button class="btn btn-danger btn-sm" onclick="logoutCashier()">Keluar</button>
+      </div>
+    </header>
+
+    <!-- HALAMAN 1: KASIR POS -->
+    <main id="page-kasir" class="page-section pos-workspace">
+      <section class="catalog-pane">
+        <div class="catalog-toolbar">
+          <div id="category-tabs" class="category-pills"></div>
+          <input type="text" id="search-menu" placeholder="Cari menu produk..." oninput="renderMenuGrid()" />
+        </div>
+        <div id="menu-grid" class="compact-menu-grid"></div>
+      </section>
+
+      <aside class="locked-cart-pane">
+        <div class="cart-top">
+          <div>
+            <strong>Keranjang Kasir</strong>
+            <span id="order-source-tag" class="source-pill">Kasir Offline</span>
+          </div>
+          <button class="btn btn-outline btn-xs" onclick="resetOrderForm()">Reset</button>
+        </div>
+
+        <div id="cart-items" class="cart-scroll-list"></div>
+
+        <div class="cart-checkout-box">
+          <div class="mini-grid-2">
+            <div class="form-group">
+              <label>Nama Pelanggan</label>
+              <input type="text" id="cust-name" placeholder="Nama / Meja" />
+            </div>
+            <div class="form-group">
+              <label>Nomor WA (Otomatis Pesan Cepat)</label>
+              <input type="text" id="cust-wa" placeholder="0812..." />
+            </div>
+          </div>
+
+          <div class="mini-grid-2">
+            <div class="form-group">
+              <label>Pilih Promo (Dari HPP)</label>
+              <select id="selected-promo" onchange="renderCartTotals()">
+                <option value="">Tanpa Promo</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Tipe Pembayaran</label>
+              <select id="pay-type" onchange="handlePaymentTypeChange()">
+                <option value="Cash">Cash (Tunai)</option>
+                <option value="QRIS">QRIS</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mini-grid-2">
+            <div class="form-group">
+              <label>Uang Diterima (Rp)</label>
+              <input type="number" id="cash-received" oninput="updateChangeOnly()" placeholder="0" />
+            </div>
+            <div class="form-group">
+              <label>Uang Kembalian (Rp)</label>
+              <input type="text" id="cash-change" readonly value="Rp 0" />
+            </div>
+          </div>
+
+          <div class="price-summary">
+            <div class="sum-line"><span>Subtotal:</span><span id="sum-subtotal">Rp 0</span></div>
+            <div class="sum-line disc"><span>Potongan Promo:</span><span id="sum-discount">- Rp 0</span></div>
+            <div class="sum-line grand"><span>TOTAL BAYAR:</span><span id="sum-total">Rp 0</span></div>
+          </div>
+
+          <div class="action-row">
+            <button class="btn btn-outline btn-block" onclick="openReceiptReview()">Review Struk</button>
+            <button class="btn btn-primary btn-block" onclick="processAndPrintOrder()">Bayar & Cetak</button>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- HALAMAN 2: PESAN CEPAT -->
+    <main id="page-pesan-cepat" class="page-section padded-page hidden">
+      <div class="page-card">
+        <div class="card-head">
+          <div>
+            <h3>Pesanan Masuk Real-Time (Aplikasi Pesan Cepat)</h3>
+            <p class="small muted">Klik <strong>Proses ke Keranjang Kasir</strong> untuk memuat otomatis item, nama, nomor WA, waktu ambil, dan nominal bayar.</p>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="syncPosData(true)">Cek Pesanan Baru</button>
+        </div>
+        <div id="online-orders-grid" class="online-orders-grid"></div>
+      </div>
+    </main>
+
+    <!-- HALAMAN 3: BAYAR TAGIHAN WIFI -->
+    <main id="page-bayar-wifi" class="page-section padded-page hidden">
+      <div class="page-card" style="max-width:560px;">
+        <div class="card-head">
+          <div>
+            <h3>Pembayaran Tagihan WiFi</h3>
+            <p class="small muted">Masukkan 8 digit ID Pelanggan WiFi untuk mengecek tagihan dari Google Sheet WiFi.</p>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-bottom:16px;">
+          <input type="text" id="wifi-cust-id" placeholder="Masukkan ID Pelanggan (Contoh: 48291045)" onkeydown="if(event.key==='Enter') checkWifiBill()" />
+          <button id="btn-cek-wifi" class="btn btn-primary" onclick="checkWifiBill()">Cek Tagihan</button>
+        </div>
+
+        <div id="wifi-result-box" class="hidden" style="background:var(--sage-surface);border:1px solid var(--border);border-radius:12px;padding:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong id="wf-name" style="font-size:1.05rem;">-</strong>
+            <span id="wf-status" class="source-pill">Belum Lunas</span>
+          </div>
+          <div class="small" style="line-height:1.7;">
+            <div><b>ID Pelanggan:</b> <span id="wf-id">-</span></div>
+            <div><b>Paket WiFi:</b> <span id="wf-paket">-</span></div>
+            <div><b>Jatuh Tempo:</b> <span id="wf-tempo">-</span></div>
+            <div style="margin-top:6px;font-size:1rem;color:var(--forest-green);"><b>Total Tagihan: <span id="wf-amount">Rp 0</span></b></div>
+          </div>
+
+          <div id="wifi-pay-controls" style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);">
+            <div class="mini-grid-2">
+              <div class="form-group">
+                <label>Metode Pembayaran</label>
+                <select id="wifi-pay-method" onchange="updateWifiChange()">
+                  <option value="Cash">Cash (Tunai)</option>
+                  <option value="QRIS">QRIS</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Uang Diterima (Rp)</label>
+                <input type="number" id="wifi-cash-in" oninput="updateWifiChange()" />
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom:12px;">
+              <label>Uang Kembalian</label>
+              <input type="text" id="wifi-cash-change" readonly value="Rp 0" />
+            </div>
+            <button id="btn-pay-wifi" class="btn btn-primary btn-block" onclick="payAndPrintWifiBill()">
+              Proses Bayar Lunas & Cetak Struk
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- HALAMAN 4: RIWAYAT TRANSAKSI -->
+    <main id="page-riwayat" class="page-section padded-page hidden">
+      <div class="page-card">
+        <div class="card-head">
+          <div>
+            <h3>Riwayat Transaksi Kasir & Pesan Cepat</h3>
+            <p class="small muted">Unduh laporan transaksi dalam format CSV / Excel kapan saja.</p>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-outline btn-sm" onclick="syncPosData(true)">Refresh Data</button>
+            <button class="btn btn-primary btn-sm" onclick="downloadTransactionsCSV()">Download Data (CSV)</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>No. Struk</th>
+                <th>Waktu</th>
+                <th>Sumber</th>
+                <th>Pelanggan & WA</th>
+                <th>Waktu Ambil</th>
+                <th>Item</th>
+                <th>Metode</th>
+                <th>Total</th>
+                <th>Cetak</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <!-- HALAMAN 5: PROMO DARI APLIKASI HPP -->
+    <main id="page-promo" class="page-section padded-page hidden">
+      <div class="page-card">
+        <div class="card-head">
+          <div>
+            <h3>Daftar Promo Aktif (Tersinkron dari Aplikasi HPP)</h3>
+            <p class="small muted">Promo ini dapat dipilih langsung di kolom promo pada halaman Kasir POS.</p>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="syncPosData(true)">Sync Promo HPP</button>
+        </div>
+        <div id="promo-list-grid" class="promo-cards-grid"></div>
+      </div>
+    </main>
+  </div>
+
+  <div id="review-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>Review Struk Belanja (58mm)</h3>
+        <button class="btn-close" onclick="closeReviewModal()">Tutup</button>
+      </div>
+      <div id="receipt-preview-paper" class="receipt-paper"></div>
+      <div style="display:flex;gap:8px;margin-top:14px;">
+        <button class="btn btn-outline btn-block" onclick="closeReviewModal()">Batal</button>
+        <button class="btn btn-primary btn-block" onclick="processAndPrintOrder()">Bayar & Cetak Struk</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="proof-modal" class="modal-backdrop hidden">
+    <div class="modal-card" style="text-align:center;">
+      <div class="modal-head">
+        <h3>Bukti Pembayaran Pelanggan</h3>
+        <button class="btn-close" onclick="document.getElementById('proof-modal').classList.add('hidden')">Tutup</button>
+      </div>
+      <img id="proof-full-img" src="" alt="Bukti Transfer" style="max-width:100%;max-height:65vh;border-radius:10px;border:1px solid var(--border);" />
+    </div>
+  </div>
+
+  <div id="browser-print-area" class="print-only"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="js/pos-sync.js?v=6"></script>
+  <script src="js/bluetooth-printer.js?v=6"></script>
+  <script src="js/wifi-billing.js?v=6"></script>
+  <script src="js/pos-app.js?v=6"></script>
+</body>
+</html>
