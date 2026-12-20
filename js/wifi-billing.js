@@ -1,4 +1,4 @@
-// 1. TEMPELKAN URL WEB APP GOOGLE APPS SCRIPT WIFI ANDA DI SINI:
+// 1. TEMPELKAN URL WEB APP GOOGLE APPS SCRIPT WIFI ANDA DI SINI (berakhiran /exec):
 const WIFI_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwiCRrIRvSAVH8rXJ9xnI_uiA60CrsMlQZcfW56TBK6-PHaKmXe1Av5xDsOclRb2Fgs/exec';
 
 // 2. MASUKKAN API KEY KASIR YANG SAMA DENGAN PENGATURAN DI APLIKASI WIFI:
@@ -131,9 +131,9 @@ async function payAndPrintWifiBill() {
   const paidDate = new Date().toLocaleString('id-ID');
 
   try {
-    await fetch(url, {
+    const res = await fetch(url, {
       method: 'POST',
-      mode: 'no-cors',
+      redirect: 'follow',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
         action: 'konfirmasiKasir',
@@ -142,6 +142,14 @@ async function payAndPrintWifiBill() {
         kasir: cashierName + ' - ' + payMethod
       })
     });
+
+    const result = await res.json();
+    if (result.status !== 'OK' && result.status !== 'SUDAH_LUNAS') {
+      showToast(result.message || 'Gagal konfirmasi pelunasan di server WiFi.');
+      btn.disabled = false;
+      btn.textContent = 'Proses Bayar Lunas & Cetak Struk';
+      return;
+    }
   } catch (err) {
     showToast('Gagal mengirim pelunasan ke server WiFi.');
     btn.disabled = false;
