@@ -1,8 +1,8 @@
 // 1. TEMPELKAN URL WEB APP GOOGLE APPS SCRIPT WIFI ANDA DI SINI (berakhiran /exec):
-const WIFI_WEB_APP_URL = 'https://google.com';
+const WIFI_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwiCRrIRvSAVH8rXJ9xnI_uiA60CrsMlQZcfW56TBK6-PHaKmXe1Av5xDsOclRb2Fgs/exec';
 
 // 2. MASUKKAN API KEY KASIR YANG SAMA DENGAN PENGATURAN DI APLIKASI WIFI:
-const WIFI_API_KEY = 'TEMPEL_API_KEY_KASIR_WIFI_ANDA';
+const WIFI_API_KEY = '1UqU1hTdt3G9p9QgH5DyI1KQ';
 
 let currentWifiCustomer = null;
 
