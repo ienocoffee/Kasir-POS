@@ -5,144 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kasir POS - Coffee Shop</title>
   <link rel="stylesheet" href="css/pos.css" />
-  <style>
-    /* Pengaman agar tampilan login tetap sesuai desain awal meski class CSS berbeda */
-    #login-screen {
-      position: fixed;
-      inset: 0;
-      background: #e9f0ea;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 9999;
-    }
-    #login-screen .login-card-wrap {
-      background: #ffffff;
-      border: 1px solid #d5e2d7;
-      border-radius: 16px;
-      padding: 28px 24px;
-      width: 100%;
-      max-width: 380px;
-      text-align: center;
-      box-shadow: 0 10px 25px rgba(27, 67, 50, 0.08);
-    }
-    #login-screen .login-brand-badge {
-      width: 56px;
-      height: 56px;
-      border-radius: 14px;
-      background: #2d6a4f;
-      color: #fff;
-      font-size: 26px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 0 auto 12px;
-      overflow: hidden;
-    }
-    #login-screen .login-brand-badge img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-    #login-screen h2 {
-      margin: 0 0 4px;
-      color: #1b4332;
-      font-size: 20px;
-    }
-    #login-screen .login-sub {
-      margin: 0 0 18px;
-      color: #52796f;
-      font-size: 13px;
-    }
-    #login-screen #pin-input {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 12px 14px;
-      font-size: 18px;
-      letter-spacing: 4px;
-      text-align: center;
-      border: 1.5px solid #b7cbb9;
-      border-radius: 10px;
-      outline: none;
-      margin-bottom: 12px;
-    }
-    #login-screen #pin-input:focus {
-      border-color: #2d6a4f;
-    }
-    #login-screen #btn-login {
-      width: 100%;
-      padding: 12px;
-      background: #2d6a4f;
-      color: #fff;
-      border: none;
-      border-radius: 10px;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    #login-screen #btn-login:hover {
-      background: #1b4332;
-    }
-    #login-screen .cloud-link-toggle {
-      margin-top: 16px;
-      padding-top: 12px;
-      border-top: 1px dashed #d5e2d7;
-    }
-    #login-screen .btn-ghost-sm {
-      background: transparent;
-      border: 1px solid #b7cbb9;
-      color: #2d6a4f;
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 12px;
-      cursor: pointer;
-    }
-  </style>
 </head>
 <body>
-  <!-- LAYAR LOGIN KASIR -->
+  <!-- LAYAR LOGIN KASIR (DESAIN AWAL BERSIH) -->
   <div id="login-screen" class="login-overlay login-screen">
-    <div class="login-card login-box login-card-wrap">
-      <div class="login-brand-badge" id="login-shop-logo">☕</div>
-      <h2 id="login-shop-name">Kasir Coffee Shop</h2>
-      <p id="login-shop-address" class="login-sub">Masukkan PIN Karyawan untuk Masuk & Absen</p>
+    <div class="login-card login-box">
+      <div class="login-logo" id="login-shop-logo">☕</div>
+      <h2 id="login-shop-name">Kasir POS</h2>
+      <p id="login-shop-address" class="muted">Masukkan PIN Kasir untuk memulai shift</p>
 
-      <input
-        type="password"
-        id="pin-input"
-        maxlength="10"
-        inputmode="numeric"
-        placeholder="••••"
-        autocomplete="off"
-      />
-
-      <button type="button" id="btn-login">Masuk Kasir</button>
-
-      <p id="login-error" style="color:#dc2626; font-size:13px; margin:10px 0 0; display:none;"></p>
-
-      <div class="cloud-link-toggle">
-        <button type="button" id="btn-toggle-cloud" class="btn-ghost-sm">
-          Sinkronisasi Data Karyawan (Cloud)
-        </button>
-        <div id="cloud-setup-box" style="display:none; margin-top:10px; text-align:left;">
-          <label style="font-size:11px; font-weight:600; color:#1b4332;">URL Web App Apps Script:</label>
-          <input
-            type="text"
-            id="pos-sync-url"
-            placeholder="https://google.com"
-            style="width:100%; box-sizing:border-box; padding:8px; margin-top:4px; border:1px solid #b7cbb9; border-radius:8px; font-size:12px;"
-          />
-          <button
-            type="button"
-            id="btn-save-cloud"
-            style="width:100%; margin-top:8px; padding:8px; background:#40916c; color:#fff; border:none; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;"
-          >
-            Simpan & Tarik Data Karyawan
-          </button>
-          <small id="login-sync-info" style="display:block; margin-top:6px; color:#52796f; font-size:11px;"></small>
-        </div>
+      <div class="form-group">
+        <input
+          type="password"
+          id="pin-input"
+          class="pin-input"
+          maxlength="10"
+          inputmode="numeric"
+          placeholder="••••"
+          autocomplete="off"
+        />
       </div>
+
+      <button type="button" id="btn-login" class="btn btn-primary btn-block" style="width:100%;">
+        Masuk Kasir
+      </button>
+
+      <p id="login-error" style="color:#dc2626; font-size:13px; margin-top:10px; display:none;"></p>
+      <p id="login-sync-info" class="muted" style="font-size:11px; margin-top:12px;"></p>
     </div>
   </div>
 
