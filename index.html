@@ -5,164 +5,258 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kasir POS - Coffee Shop</title>
   <link rel="stylesheet" href="css/pos.css" />
+  <style>
+    /* Pengaman agar tampilan login tetap sesuai desain awal meski class CSS berbeda */
+    #login-screen {
+      position: fixed;
+      inset: 0;
+      background: #e9f0ea;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 9999;
+    }
+    #login-screen .login-card-wrap {
+      background: #ffffff;
+      border: 1px solid #d5e2d7;
+      border-radius: 16px;
+      padding: 28px 24px;
+      width: 100%;
+      max-width: 380px;
+      text-align: center;
+      box-shadow: 0 10px 25px rgba(27, 67, 50, 0.08);
+    }
+    #login-screen .login-brand-badge {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      background: #2d6a4f;
+      color: #fff;
+      font-size: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 12px;
+      overflow: hidden;
+    }
+    #login-screen .login-brand-badge img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    #login-screen h2 {
+      margin: 0 0 4px;
+      color: #1b4332;
+      font-size: 20px;
+    }
+    #login-screen .login-sub {
+      margin: 0 0 18px;
+      color: #52796f;
+      font-size: 13px;
+    }
+    #login-screen #pin-input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px 14px;
+      font-size: 18px;
+      letter-spacing: 4px;
+      text-align: center;
+      border: 1.5px solid #b7cbb9;
+      border-radius: 10px;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    #login-screen #pin-input:focus {
+      border-color: #2d6a4f;
+    }
+    #login-screen #btn-login {
+      width: 100%;
+      padding: 12px;
+      background: #2d6a4f;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #login-screen #btn-login:hover {
+      background: #1b4332;
+    }
+    #login-screen .cloud-link-toggle {
+      margin-top: 16px;
+      padding-top: 12px;
+      border-top: 1px dashed #d5e2d7;
+    }
+    #login-screen .btn-ghost-sm {
+      background: transparent;
+      border: 1px solid #b7cbb9;
+      color: #2d6a4f;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+  </style>
 </head>
 <body>
-  <!-- Layar Login PIN Kasir -->
-  <div id="pos-login-screen" class="login-overlay">
-    <div class="login-card">
+  <!-- LAYAR LOGIN KASIR -->
+  <div id="login-screen" class="login-overlay login-screen">
+    <div class="login-card login-box login-card-wrap">
+      <div class="login-brand-badge" id="login-shop-logo">☕</div>
       <h2 id="login-shop-name">Kasir Coffee Shop</h2>
-      <p class="subtitle">Masukkan PIN Kasir untuk memulai shift</p>
-      <input type="password" id="cashier-pin-input" maxlength="6" placeholder="••••" inputmode="numeric" />
-      <button id="btn-login-pin" class="btn-primary full-width">Masuk Kasir</button>
-      <div class="sync-setup-box">
-        <button type="button" id="btn-toggle-sync-config" class="btn-link">Atur URL Cloud Sync</button>
-        <div id="sync-config-panel" style="display:none; margin-top:8px;">
-          <input type="text" id="pos-sync-url-input" placeholder="Tempel URL Web App Google Apps Script..." />
-          <button type="button" id="btn-save-sync-url" class="btn-secondary full-width" style="margin-top:6px;">Simpan & Tarik Data</button>
+      <p id="login-shop-address" class="login-sub">Masukkan PIN Karyawan untuk Masuk & Absen</p>
+
+      <input
+        type="password"
+        id="pin-input"
+        maxlength="10"
+        inputmode="numeric"
+        placeholder="••••"
+        autocomplete="off"
+      />
+
+      <button type="button" id="btn-login">Masuk Kasir</button>
+
+      <p id="login-error" style="color:#dc2626; font-size:13px; margin:10px 0 0; display:none;"></p>
+
+      <div class="cloud-link-toggle">
+        <button type="button" id="btn-toggle-cloud" class="btn-ghost-sm">
+          Sinkronisasi Data Karyawan (Cloud)
+        </button>
+        <div id="cloud-setup-box" style="display:none; margin-top:10px; text-align:left;">
+          <label style="font-size:11px; font-weight:600; color:#1b4332;">URL Web App Apps Script:</label>
+          <input
+            type="text"
+            id="pos-sync-url"
+            placeholder="https://google.com"
+            style="width:100%; box-sizing:border-box; padding:8px; margin-top:4px; border:1px solid #b7cbb9; border-radius:8px; font-size:12px;"
+          />
+          <button
+            type="button"
+            id="btn-save-cloud"
+            style="width:100%; margin-top:8px; padding:8px; background:#40916c; color:#fff; border:none; border-radius:8px; font-size:12px; font-weight:600; cursor:pointer;"
+          >
+            Simpan & Tarik Data Karyawan
+          </button>
+          <small id="login-sync-info" style="display:block; margin-top:6px; color:#52796f; font-size:11px;"></small>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Aplikasi Utama POS -->
-  <div id="pos-main-app" style="display:none;">
-    <!-- Header / Navigasi Atas -->
-    <header class="pos-header">
-      <div class="brand-info">
-        <strong id="header-shop-name">Coffee Shop</strong>
-        <span id="header-cashier-name" class="cashier-badge">Kasir: -</span>
+  <!-- APLIKASI UTAMA POS -->
+  <div id="app-container" class="app-container" style="display:none;">
+    <header class="pos-topbar pos-header">
+      <div class="topbar-left brand-info">
+        <strong id="topbar-shop-name">Coffee Shop</strong>
+        <span id="topbar-cashier" class="badge cashier-badge">Kasir: -</span>
       </div>
 
-      <nav class="pos-nav">
-        <button class="nav-tab active" data-tab="tab-kasir">Kasir</button>
-        <button class="nav-tab" data-tab="tab-riwayat">Riwayat Hari Ini</button>
-        <button class="nav-tab" data-tab="tab-wifi">Bayar WiFi</button>
+      <nav class="topbar-nav pos-nav">
+        <button type="button" class="nav-btn nav-tab active" data-page="page-pos">Kasir</button>
+        <button type="button" class="nav-btn nav-tab" data-page="page-history">Riwayat Hari Ini</button>
+        <button type="button" class="nav-btn nav-tab" data-page="page-wifi">Bayar WiFi</button>
       </nav>
 
-      <div class="header-actions">
+      <div class="topbar-right header-actions">
         <span id="pos-sync-status" class="sync-badge offline">Offline</span>
-        <button id="btn-sync-now" class="btn-secondary btn-sm">Sync</button>
-        <button id="btn-logout-cashier" class="btn-danger btn-sm">Keluar</button>
+        <button type="button" id="btn-manual-sync" class="btn btn-secondary btn-sm">Sync</button>
+        <button type="button" id="btn-logout" class="btn btn-danger btn-sm">Keluar</button>
       </div>
     </header>
 
-    <!-- TAB 1: HALAMAN KASIR -->
-    <main id="tab-kasir" class="tab-content active">
-      <div class="pos-layout">
-        <!-- Kolom Kiri: Daftar Menu -->
-        <section class="menu-section">
-          <div class="menu-toolbar">
-            <input type="text" id="pos-search-menu" placeholder="Cari menu kopi / makanan..." />
-            <button id="btn-check-online-orders" class="btn-accent">Cek Pesanan Baru</button>
+    <!-- HALAMAN 1: KASIR -->
+    <main id="page-pos" class="pos-page tab-content active">
+      <div class="pos-grid pos-layout">
+        <section class="pos-menu-panel menu-section">
+          <div class="pos-toolbar menu-toolbar">
+            <input type="text" id="menu-search" placeholder="Cari menu..." />
+            <button type="button" id="btn-check-online" class="btn btn-primary btn-accent">Cek Pesanan Baru</button>
           </div>
-
-          <div id="pos-category-filters" class="category-pills">
-            <button class="pill active" data-cat="ALL">Semua</button>
-          </div>
-
-          <div id="pos-menu-grid" class="menu-grid"></div>
+          <div id="category-tabs" class="category-tabs category-pills"></div>
+          <div id="menu-grid" class="menu-grid"></div>
         </section>
 
-        <!-- Kolom Kanan: Keranjang & Pembayaran -->
-        <aside class="cart-section">
+        <aside class="pos-cart-panel cart-section">
           <div class="cart-header">
-            <h3>Pesanan Saat Ini</h3>
-            <button id="btn-clear-cart" class="btn-link text-danger">Kosongkan</button>
+            <h3>Pesanan</h3>
+            <button type="button" id="btn-clear-cart" class="btn btn-sm btn-danger">Reset</button>
           </div>
 
-          <div class="customer-meta">
-            <input type="text" id="cart-customer-name" placeholder="Nama Pelanggan / No. Meja (opsional)" />
+          <div class="form-group">
+            <input type="text" id="customer-name" placeholder="Nama Pelanggan / Meja (opsional)" />
           </div>
 
-          <div id="pos-cart-items" class="cart-items-list">
-            <p class="empty-text">Belum ada item dipilih</p>
-          </div>
+          <div id="cart-items" class="cart-items cart-items-list"></div>
 
-          <!-- Pilihan Promo -->
-          <div class="promo-box">
-            <label for="pos-promo-select">Promo / Diskon:</label>
-            <select id="pos-promo-select">
+          <div class="form-group">
+            <label for="promo-select" style="font-size:12px; font-weight:600;">Promo / Diskon:</label>
+            <select id="promo-select">
               <option value="">-- Tanpa Promo --</option>
             </select>
           </div>
 
-          <!-- Ringkasan Total -->
-          <div class="cart-summary">
-            <div class="summary-row">
-              <span>Subtotal</span>
-              <span id="cart-subtotal">Rp 0</span>
-            </div>
-            <div class="summary-row">
-              <span>Diskon</span>
-              <span id="cart-discount" class="text-success">- Rp 0</span>
-            </div>
-            <div class="summary-row total-row">
-              <span>Total Bayar</span>
-              <span id="cart-total">Rp 0</span>
-            </div>
+          <div class="cart-totals cart-summary">
+            <div class="row summary-row"><span>Subtotal</span><span id="subtotal-amount">Rp 0</span></div>
+            <div class="row summary-row"><span>Diskon</span><span id="discount-amount">- Rp 0</span></div>
+            <div class="row total summary-row total-row"><span>Total</span><span id="total-amount">Rp 0</span></div>
           </div>
 
-          <!-- Metode Pembayaran -->
-          <div class="payment-box">
+          <div class="payment-section payment-box">
             <div class="payment-methods">
-              <label class="pay-option">
-                <input type="radio" name="paymentMethod" value="Tunai" checked /> Tunai
-              </label>
-              <label class="pay-option">
-                <input type="radio" name="paymentMethod" value="QRIS" /> QRIS
-              </label>
+              <label><input type="radio" name="payMethod" value="Tunai" checked /> Tunai</label>
+              <label><input type="radio" name="payMethod" value="QRIS" /> QRIS</label>
             </div>
 
-            <div id="cash-input-group">
-              <input type="number" id="cart-cash-received" placeholder="Uang diterima (Rp)" min="0" />
-              <div class="quick-cash-btns">
-                <button type="button" class="btn-quick-cash" data-amount="exact">Uang Pas</button>
-                <button type="button" class="btn-quick-cash" data-amount="20000">20rb</button>
-                <button type="button" class="btn-quick-cash" data-amount="50000">50rb</button>
-                <button type="button" class="btn-quick-cash" data-amount="100000">100rb</button>
+            <div id="cash-payment-box">
+              <input type="number" id="cash-received" placeholder="Uang diterima (Rp)" min="0" />
+              <div class="quick-cash quick-cash-btns">
+                <button type="button" class="quick-cash-btn" data-val="exact">Uang Pas</button>
+                <button type="button" class="quick-cash-btn" data-val="20000">20rb</button>
+                <button type="button" class="quick-cash-btn" data-val="50000">50rb</button>
+                <button type="button" class="quick-cash-btn" data-val="100000">100rb</button>
               </div>
-              <div class="summary-row">
-                <span>Kembalian</span>
-                <span id="cart-change" style="font-weight:700;">Rp 0</span>
-              </div>
+              <div class="row summary-row"><span>Kembalian</span><strong id="cash-change">Rp 0</strong></div>
             </div>
 
-            <div id="qris-preview-group" style="display:none; text-align:center; margin:8px 0;">
-              <img id="pos-qris-img" src="" alt="QRIS Toko" style="max-width:160px; border-radius:8px; display:none; margin:0 auto;" />
-              <p id="pos-qris-empty" style="font-size:12px; color:#666;">QRIS belum diunggah di pengaturan HPP.</p>
+            <div id="qris-payment-box" style="display:none; text-align:center; padding:8px 0;">
+              <img id="qris-image" src="" alt="QRIS" style="max-width:160px; display:none; margin:0 auto; border-radius:8px;" />
+              <small id="qris-placeholder" class="muted">QRIS belum diatur di Aplikasi HPP</small>
             </div>
 
-            <button id="btn-process-checkout" class="btn-primary full-width btn-checkout">Bayar & Cetak Struk</button>
+            <button type="button" id="btn-checkout" class="btn btn-primary btn-block" style="width:100%; margin-top:10px;">
+              Proses Bayar & Cetak Struk
+            </button>
           </div>
         </aside>
       </div>
     </main>
 
-    <!-- TAB 2: RIWAYAT TRANSAKSI HARIAN -->
-    <main id="tab-riwayat" class="tab-content" style="display:none;">
-      <div class="history-container">
-        <div class="history-header">
+    <!-- HALAMAN 2: RIWAYAT TRANSAKSI HARIAN -->
+    <main id="page-history" class="pos-page tab-content" style="display:none;">
+      <div class="card history-container">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
           <div>
             <h2>Riwayat Pesanan Hari Ini</h2>
-            <p id="pos-history-summary" class="subtitle">Memuat data transaksi...</p>
-            <small style="color:#666;">*Data di layar kasir otomatis dibersihkan setiap pergantian hari. Rekap bulanan tetap tersimpan aman di aplikasi HPP.</small>
+            <p id="pos-history-summary" class="muted">Memuat riwayat...</p>
+            <small class="muted">*Riwayat kasir otomatis terhapus setiap berganti hari. Rekap bulanan tetap tersimpan di Aplikasi HPP.</small>
           </div>
-          <div class="history-actions">
-            <button id="btn-export-daily-csv" class="btn-secondary">Download CSV Hari Ini</button>
-          </div>
+          <button type="button" id="btn-export-daily-csv" class="btn btn-secondary">Download CSV Hari Ini</button>
         </div>
 
         <div class="table-responsive">
-          <table class="pos-table">
+          <table class="table pos-table">
             <thead>
               <tr>
                 <th>No. Struk</th>
                 <th>Waktu</th>
                 <th>Pelanggan</th>
-                <th>Detail Menu</th>
+                <th>Menu</th>
                 <th>Metode</th>
                 <th>Total</th>
-                <th>Status Sync</th>
+                <th>Status</th>
                 <th>Aksi</th>
               </tr>
             </thead>
@@ -172,33 +266,33 @@
       </div>
     </main>
 
-    <!-- TAB 3: BAYAR TAGIHAN WIFI -->
-    <main id="tab-wifi" class="tab-content" style="display:none;">
-      <div class="wifi-container">
+    <!-- HALAMAN 3: PEMBAYARAN WIFI -->
+    <main id="page-wifi" class="pos-page tab-content" style="display:none;">
+      <div class="card wifi-container" style="max-width:600px; margin:0 auto;">
         <h2>Pembayaran Tagihan WiFi</h2>
-        <p class="subtitle">Masukkan ID Pelanggan untuk mengecek tagihan bulanan</p>
-        <div class="wifi-search-bar">
-          <input type="text" id="wifi-customer-id" placeholder="Contoh: PLG001" />
-          <button id="btn-check-wifi" class="btn-primary">Cek Tagihan</button>
+        <p class="muted">Masukkan ID Pelanggan WiFi untuk cek & bayar tagihan</p>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <input type="text" id="wifi-customer-id" placeholder="Masukkan ID Pelanggan..." />
+          <button type="button" id="btn-check-wifi" class="btn btn-primary">Cek Tagihan</button>
         </div>
         <div id="wifi-result-box" style="margin-top:16px;"></div>
       </div>
     </main>
   </div>
 
-  <!-- Modal Pesanan Online Masuk -->
-  <div id="online-orders-modal" class="modal-backdrop" style="display:none;">
-    <div class="modal-box">
-      <div class="modal-header">
-        <h3>Pesanan Online Baru (Pesan Cepat)</h3>
-        <button id="btn-close-online-modal" class="btn-link">Tutup ✕</button>
+  <!-- MODAL PESANAN ONLINE MASUK -->
+  <div id="online-orders-modal" class="modal modal-backdrop" style="display:none;">
+    <div class="modal-content modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3>Pesanan Online Baru</h3>
+        <button type="button" id="btn-close-online" class="btn btn-sm btn-danger">Tutup</button>
       </div>
-      <div id="online-orders-list" class="online-orders-list"></div>
+      <div id="online-orders-list"></div>
     </div>
   </div>
 
-  <!-- Area Cetak Struk 58mm -->
-  <div id="receipt-print-area" class="print-only"></div>
+  <!-- AREA CETAK STRUK 58MM -->
+  <div id="receipt-print-area"></div>
 
   <script src="js/pos-sync.js"></script>
   <script src="js/pos-app.js"></script>
