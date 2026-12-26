@@ -1,229 +1,260 @@
-// MASUKKAN URL WEB APP GOOGLE APPS SCRIPT ANDA DI SINI:
-const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbw1A0ljnnvm4aEVErc_WfMvn3Ul3L239E_Mx-sgHUgsZpuwKtRVS1Z0jajEt2keyE9SYA/exec';
+// TEMPEL URL WEB APP GOOGLE APPS SCRIPT ANDA DI SINI:
+const DEFAULT_SYNC_URL = 'https://script.google.com/macros/s/AKfycbw1A0ljnnvm4aEVErc_WfMvn3Ul3L239E_Mx-sgHUgsZpuwKtRVS1Z0jajEt2keyE9SYA/exec';
 
-const POS_CACHE_KEY = 'ieno_pos_cloud_cache_v5';
-const PROCESSED_ONLINE_KEY = 'ieno_pos_processed_online_ids_v5';
 
-let PosCloudData = loadPosCache();
-let knownOnlineOrderIds = new Set();
-let isFirstSync = true;
+const POS_STORAGE_KEY = 'coffeeshop_pos_data_v1';
 
-function loadPosCache() {
-  try {
-    const raw = localStorage.getItem(POS_CACHE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch (e) {}
-  return {
-    settings: { shopName: 'IENO COFFEE', address: '', waNumber: '', socialMedia: '', logoBase64: '', qrisBase64: '' },
-    ingredients: [],
-    productCategories: ['Signature Coffee', 'Milk Based'],
-    products: [
-      { id: 'prod-1', name: 'Es Kopi Susu Aren 16oz', category: 'Signature Coffee', price: 20000, hpp: 5500, photoBase64: '' }
-    ],
-    promos: [],
-    employees: [
-      { id: 'emp-1', name: 'Raka Pratama', role: 'Head Barista', cashierPin: '1122' }
-    ],
-    transactions: [],
-    processedOnlineIds: []
-  };
+let posState = {
+  syncUrl: DEFAULT_SYNC_URL.startsWith('http') ? DEFAULT_SYNC_URL : '',
+  shopProfile: {
+    name: 'Coffee Shop',
+    address: '',
+    whatsapp: '',
+    instagram: '',
+    qrisImage: ''
+  },
+  ingredients: [],
+  products: [],
+  promos: [],
+  employees: [],
+  transactions: [],
+  pendingQueue: [],
+  attendance: [],
+  processedOnlineIds: [],
+  currentCashier: null,
+  lastActiveDate: '',
+  lastSync: null
+};
+
+function getTodayDateString() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
-function getScriptUrl() {
-  if (!WEB_APP_URL || WEB_APP_URL.includes('GANTI_DENGAN_ID_DEPLOYMENT_ANDA')) return '';
-  return WEB_APP_URL.trim();
+function isTransactionToday(isoString, todayStr) {
+  if (!isoString) return false;
+  const dt = new Date(isoString);
+  if (isNaN(dt.getTime())) return false;
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const d = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}` === todayStr;
 }
 
-function getProcessedOnlineIds() {
-  const combined = new Set();
-  try {
-    const localList = JSON.parse(localStorage.getItem(PROCESSED_ONLINE_KEY) || '[]');
-    localList.forEach(id => combined.add(String(id).trim()));
-  } catch (e) {}
+// Normalisasi data karyawan dari berbagai struktur objek/array Google Sheets
+function normalizeEmployeesList(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  return rawList
+    .map((item, idx) => {
+      if (!item) return null;
 
-  if (Array.isArray(PosCloudData.processedOnlineIds)) {
-    PosCloudData.processedOnlineIds.forEach(id => combined.add(String(id).trim()));
-  }
+      if (Array.isArray(item)) {
+        const cells = item.map(v => String(v ?? '').trim());
+        const pinCell = cells.find((v, i) => i > 0 && /^\d{3,8}$/.test(v)) || '';
+        return {
+          id: cells[0] || `EMP-${idx + 1}`,
+          name: cells[1] || `Kasir ${idx + 1}`,
+          role: cells[2] || 'Kasir',
+          pin: pinCell
+        };
+      }
 
-  // Juga cek jika sudah ada transaksi kasir dengan akhiran -POS (misal WEB-1234567-POS)
-  (PosCloudData.transactions || []).forEach(tx => {
-    const tid = String(tx.id || '');
-    if (tid.startsWith('WEB-') && tid.endsWith('-POS')) {
-      combined.add(tid.replace('-POS', ''));
-    }
+      const name = item.name || item.nama || item.Nama || item.employeeName || `Kasir ${idx + 1}`;
+      const role = item.role || item.jabatan || item.Jabatan || item.posisi || 'Kasir';
+
+      let pin = '';
+      const directKeys = ['pin', 'PIN', 'cashierPin', 'pinKasir', 'PIN_Kasir', 'kodePin', 'kode_pin', 'password', 'passcode'];
+      for (const k of directKeys) {
+        if (item[k] !== undefined && item[k] !== null && String(item[k]).trim() !== '') {
+          pin = String(item[k]).trim();
+          break;
+        }
+      }
+
+      if (!pin) {
+        for (const [k, v] of Object.entries(item)) {
+          if (k.toLowerCase().includes('pin') && v !== undefined && v !== null && String(v).trim() !== '') {
+            pin = String(v).trim();
+            break;
+          }
+        }
+      }
+
+      return {
+        ...item,
+        id: item.id || item.ID || `EMP-${idx + 1}`,
+        name: String(name).trim(),
+        role: String(role).trim(),
+        pin
+      };
+    })
+    .filter(emp => emp && emp.name && emp.name.toLowerCase() !== 'nama');
+}
+
+function cleanupDailyLocalHistory(saveAfter = true) {
+  const todayStr = getTodayDateString();
+  const isNewDay = posState.lastActiveDate && posState.lastActiveDate !== todayStr;
+
+  const beforeCount = (posState.transactions || []).length;
+  const pendingIds = new Set((posState.pendingQueue || []).map(p => p.id));
+
+  posState.transactions = (posState.transactions || []).filter(tx => {
+    return isTransactionToday(tx.date, todayStr) || pendingIds.has(tx.id);
   });
 
-  return combined;
-}
-
-async function markOnlineOrderProcessed(orderId) {
-  const cleanId = String(orderId || '').trim();
-  if (!cleanId) return;
-
-  const set = getProcessedOnlineIds();
-  set.add(cleanId);
-  localStorage.setItem(PROCESSED_ONLINE_KEY, JSON.stringify(Array.from(set)));
-
-  if (!Array.isArray(PosCloudData.processedOnlineIds)) {
-    PosCloudData.processedOnlineIds = [];
+  if (isNewDay) {
+    posState.processedOnlineIds = [];
   }
-  if (!PosCloudData.processedOnlineIds.includes(cleanId)) {
-    PosCloudData.processedOnlineIds.push(cleanId);
-  }
-  localStorage.setItem(POS_CACHE_KEY, JSON.stringify(PosCloudData));
 
-  // Simpan permanen ke Google Sheets agar tidak muncul lagi saat sync berikutnya
-  const url = getScriptUrl();
-  if (url) {
-    try {
-      await fetch(url, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'markProcessed', orderId: cleanId })
-      });
-    } catch (e) {}
+  posState.lastActiveDate = todayStr;
+
+  if (saveAfter && (isNewDay || posState.transactions.length !== beforeCount)) {
+    savePosState();
   }
 }
 
-async function syncPosData(manual = false) {
-  const url = getScriptUrl();
-  if (!url) {
-    if (manual) showToast('Isi variabel WEB_APP_URL di file js/pos-sync.js terlebih dahulu.');
-    return;
+function loadPosState() {
+  try {
+    const raw = localStorage.getItem(POS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      posState = { ...posState, ...parsed };
+      posState.employees = normalizeEmployeesList(posState.employees);
+    }
+
+    // Prioritaskan DEFAULT_SYNC_URL jika diisi di file ini
+    if (DEFAULT_SYNC_URL && DEFAULT_SYNC_URL.startsWith('http')) {
+      posState.syncUrl = DEFAULT_SYNC_URL.trim();
+    }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const paramUrl = urlParams.get('sync');
+    if (paramUrl) {
+      posState.syncUrl = decodeURIComponent(paramUrl);
+    }
+
+    cleanupDailyLocalHistory(true);
+  } catch (e) {
+    console.error('Gagal memuat data lokal POS:', e);
   }
+}
+
+function savePosState() {
+  try {
+    localStorage.setItem(POS_STORAGE_KEY, JSON.stringify(posState));
+  } catch (e) {
+    console.error('Gagal menyimpan data lokal POS:', e);
+  }
+}
+
+function updateSyncBadge(status, text) {
+  const badge = document.getElementById('pos-sync-status');
+  if (!badge) return;
+  badge.className = `sync-badge ${status}`;
+  badge.textContent = text;
+}
+
+async function syncWithCloud(silent = false) {
+  cleanupDailyLocalHistory(false);
+
+  if (!posState.syncUrl) {
+    updateSyncBadge('offline', 'URL Cloud Kosong');
+    return false;
+  }
+
+  if (!silent) updateSyncBadge('syncing', 'Menyinkronkan...');
 
   try {
-    const res = await fetch(url + '?action=getAll&t=' + Date.now());
-    const json = await res.json();
-    if (json && json.status === 'ok' && json.data) {
-      // Gabungkan processedOnlineIds lokal & cloud agar tidak pernah ter-reset
-      const localProcessed = getProcessedOnlineIds();
-      if (Array.isArray(json.data.processedOnlineIds)) {
-        json.data.processedOnlineIds.forEach(id => localProcessed.add(String(id).trim()));
+    // 1. Kirim transaksi yang tertunda
+    if (posState.pendingQueue && posState.pendingQueue.length > 0) {
+      const queueCopy = [...posState.pendingQueue];
+      for (const tx of queueCopy) {
+        const resPush = await fetch(posState.syncUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'addTransaction',
+            transaction: tx
+          })
+        });
+        const pushJson = await resPush.json();
+        if (pushJson && (pushJson.status === 'success' || pushJson.ok === true)) {
+          posState.pendingQueue = posState.pendingQueue.filter(item => item.id !== tx.id);
+        }
       }
-      localStorage.setItem(PROCESSED_ONLINE_KEY, JSON.stringify(Array.from(localProcessed)));
+    }
 
-      // Deduplikasi transaksi berdasarkan ID unik
-      const txMap = new Map();
-      (json.data.transactions || []).forEach(t => {
-        if (t && t.id) txMap.set(String(t.id).trim(), t);
-      });
+    // 2. Tarik data dari Apps Script (mendukung format json.data maupun json langsung)
+    const pullUrl = `${posState.syncUrl}${posState.syncUrl.includes('?') ? '&' : '?'}action=getAllData&t=${Date.now()}`;
+    const res = await fetch(pullUrl);
+    const json = await res.json();
+    const cloud = (json && json.data) ? json.data : json;
 
-      PosCloudData = {
-        ...PosCloudData,
-        ...json.data,
-        transactions: Array.from(txMap.values()),
-        processedOnlineIds: Array.from(localProcessed)
-      };
-      localStorage.setItem(POS_CACHE_KEY, JSON.stringify(PosCloudData));
+    if (cloud && typeof cloud === 'object') {
+      if (cloud.shopProfile) posState.shopProfile = { ...posState.shopProfile, ...cloud.shopProfile };
+      if (Array.isArray(cloud.ingredients)) posState.ingredients = cloud.ingredients;
+      if (Array.isArray(cloud.products)) posState.products = cloud.products;
+      if (Array.isArray(cloud.promos)) posState.promos = cloud.promos;
+      if (Array.isArray(cloud.employees)) {
+        posState.employees = normalizeEmployeesList(cloud.employees);
+      }
 
-      applyShopBranding();
-      checkLowStockAlertBanner();
-      checkIncomingOnlineOrders();
+      if (Array.isArray(cloud.transactions)) {
+        const todayStr = getTodayDateString();
+        const todayCloudTx = cloud.transactions.filter(tx => isTransactionToday(tx.date, todayStr));
+        const txMap = new Map();
 
-      if (typeof renderCategoryTabs === 'function') renderCategoryTabs();
-      if (typeof renderMenuGrid === 'function') renderMenuGrid();
-      if (typeof populatePromoDropdown === 'function') populatePromoDropdown();
-      if (typeof renderOnlineOrdersPage === 'function') renderOnlineOrdersPage();
-      if (typeof renderHistoryTable === 'function') renderHistoryTable();
-      if (typeof renderPromoPage === 'function') renderPromoPage();
+        todayCloudTx.forEach(tx => txMap.set(tx.id, tx));
+        (posState.transactions || []).forEach(tx => {
+          if (isTransactionToday(tx.date, todayStr) || (posState.pendingQueue || []).some(p => p.id === tx.id)) {
+            txMap.set(tx.id, tx);
+          }
+        });
 
-      if (manual) showToast('Data menu, promo, stok dan pesanan berhasil disinkronkan.');
+        posState.transactions = Array.from(txMap.values()).sort(
+          (a, b) => new Date(b.date) - new Date(a.date)
+        );
+      }
+
+      posState.lastSync = new Date().toISOString();
+      cleanupDailyLocalHistory(false);
+      savePosState();
+
+      updateSyncBadge('online', 'Terhubung Cloud');
+      if (typeof updateLoginScreenBranding === 'function') updateLoginScreenBranding();
+      if (typeof renderAllPosViews === 'function') renderAllPosViews();
+      return true;
     }
   } catch (err) {
-    if (manual) showToast('Gagal terhubung ke Google Sheet, memakai data cache.');
+    console.warn('Sync POS gagal:', err);
+    updateSyncBadge('offline', 'Gagal Sync');
   }
+  return false;
 }
 
-function checkLowStockAlertBanner() {
-  const lowItems = (PosCloudData.ingredients || []).filter(i => Number(i.stock) <= Number(i.minStock));
-  const banner = document.getElementById('banner-low-stock');
-  const listEl = document.getElementById('banner-stock-list');
-  if (!banner || !listEl) return;
-
-  if (lowItems.length > 0 && !sessionStorage.getItem('dismiss_stock_banner')) {
-    listEl.textContent = lowItems.map(i => `${i.name} (sisa ${i.stock} ${i.unit})`).join(', ');
-    banner.classList.remove('hidden');
-  } else {
-    banner.classList.add('hidden');
-  }
-}
-
-function checkIncomingOnlineOrders() {
-  const processed = getProcessedOnlineIds();
-  const pendingOnline = (PosCloudData.transactions || []).filter(tx => {
-    const id = String(tx.id || '').trim();
-    const isWeb = (id.startsWith('WEB-') && !id.endsWith('-POS')) ||
-                  ((tx.channel || '').toLowerCase().includes('pesan cepat') && !id.endsWith('-POS'));
-    return isWeb && !processed.has(id);
-  });
-
-  const badge = document.getElementById('badge-online-count');
-  if (badge) {
-    badge.textContent = pendingOnline.length;
-    badge.classList.toggle('hidden', pendingOnline.length === 0);
-  }
-
-  let hasBrandNew = false;
-  pendingOnline.forEach(tx => {
-    if (!knownOnlineOrderIds.has(tx.id)) {
-      knownOnlineOrderIds.add(tx.id);
-      if (!isFirstSync) hasBrandNew = true;
-    }
-  });
-  isFirstSync = false;
-
-  const banner = document.getElementById('banner-online-order');
-  const textEl = document.getElementById('banner-order-text');
-  if (pendingOnline.length > 0 && banner && textEl) {
-    const latest = pendingOnline[0];
-    textEl.textContent = `Pesanan Baru dari Pesan Cepat (${pendingOnline.length} antrian): ${latest.customerName || 'Pelanggan'} — ${formatRp(latest.total)} (Ambil: ${latest.pickupTime || 'Segera'})`;
-    banner.classList.remove('hidden');
-    if (hasBrandNew) playNotificationBeep();
-  } else if (banner) {
-    banner.classList.add('hidden');
-  }
-}
-
-function playNotificationBeep() {
+async function sendAttendanceToCloud(record) {
+  if (!posState.syncUrl) return;
   try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(880, ctx.currentTime);
-    osc.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.18);
-  } catch (e) {}
-}
-
-async function sendTransactionToCloud(tx) {
-  const url = getScriptUrl();
-  if (!url) return;
-  try {
-    await fetch(url, {
+    await fetch(posState.syncUrl, {
       method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'addTransaction', transaction: tx })
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'addAttendance',
+        attendance: record
+      })
     });
-  } catch (e) {}
-}
-
-async function sendAttendanceToCloud(att) {
-  const url = getScriptUrl();
-  if (!url) return;
-  try {
-    await fetch(url, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'addAttendance', attendance: att })
-    });
-  } catch (e) {}
+  } catch (e) {
+    console.warn('Gagal mengirim absensi kasir:', e);
+  }
 }
 
 setInterval(() => {
-  if (getScriptUrl()) syncPosData(false);
-}, 10000);
+  const prevDate = posState.lastActiveDate;
+  cleanupDailyLocalHistory(true);
+  if (prevDate && prevDate !== posState.lastActiveDate) {
+    if (typeof renderAllPosViews === 'function') renderAllPosViews();
+  }
+}, 60000);
