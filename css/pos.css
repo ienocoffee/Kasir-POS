@@ -1,633 +1,188 @@
-:root {
-  --forest-green: #2c4a3b;
-  --forest-dark: #1f352a;
-  --sage-bg: #e5ede7;
-  --sage-surface: #f3f7f4;
-  --sage-light: #d1dfd5;
-  --sage-primary: #527360;
-  --text-main: #1b2821;
-  --text-muted: #53665b;
-  --white: #ffffff;
-  --border: #bfd0c5;
-  --danger: #b93c3c;
-  --success: #2f7d4d;
-}
-
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-}
-
-html, body {
-  height: 100%;
-  background: linear-gradient(145deg, var(--sage-bg) 0%, #d4e2d8 100%);
-  color: var(--text-main);
-  overflow: hidden;
-}
-
-.hidden { display: none !important; }
-.muted { color: var(--text-muted); }
-.text-light { color: #d5e3db; }
-.small { font-size: 0.78rem; }
-
-/* LOGIN */
-.login-overlay {
-  position: fixed;
-  inset: 0;
-  background: linear-gradient(135deg, var(--forest-green) 0%, var(--sage-primary) 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  z-index: 900;
-}
-
-.login-card {
-  background: var(--white);
-  width: 100%;
-  max-width: 360px;
-  padding: 26px;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2);
-}
-
-.brand-area { text-align: center; margin-bottom: 18px; }
-.brand-badge {
-  padding: 7px 14px;
-  border-radius: 10px;
-  background: var(--forest-green);
-  color: var(--white);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.85rem;
-  font-weight: 700;
-  margin-bottom: 6px;
-}
-.shop-logo { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
-.shop-logo-sm { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(255,255,255,0.3); }
-.error-text { color: var(--danger); font-size: 0.82rem; margin-bottom: 8px; }
-
-/* FULLSCREEN APP SHELL */
-.app-shell {
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  width: 100vw;
-  overflow: hidden;
-}
-
-/* POPUP MEMANJANG MELAYANG DI ATAS */
-.top-alerts-stack {
-  position: fixed;
-  top: 10px;
-  left: 14px;
-  right: 14px;
-  z-index: 850;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.alert-banner {
-  pointer-events: auto;
-  width: 100%;
-  padding: 11px 18px;
-  border-radius: 12px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  font-size: 0.88rem;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
-  animation: slideDown 0.25s ease;
-}
-
-.alert-order {
-  background: #1f4e37;
-  color: var(--white);
-  border: 2px solid #9ae6b4;
-}
-
-.alert-stock {
-  background: #b93838;
-  color: var(--white);
-  border: 2px solid #feb2b2;
-}
-
-.alert-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-
-.btn-dismiss {
-  background: rgba(255, 255, 255, 0.22);
-  border: none;
-  color: var(--white);
-  padding: 5px 11px;
-  border-radius: 7px;
-  cursor: pointer;
-  font-weight: 700;
-  font-size: 0.8rem;
-}
-
-@keyframes slideDown {
-  from { transform: translateY(-100%); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-
-/* TOPBAR NAVIGASI (FOREST GREEN) */
-.topbar {
-  background: var(--forest-green);
-  color: var(--white);
-  border-bottom: 1px solid var(--forest-dark);
-  padding: 8px 16px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-}
-
-.topbar-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.top-nav-tabs {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-}
-
-.top-tab {
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  padding: 7px 14px;
-  border-radius: 9px;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--white);
-  cursor: pointer;
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.top-tab.active {
-  background: var(--sage-bg);
-  color: var(--forest-dark);
-  border-color: var(--sage-bg);
-}
-
-.tab-badge {
-  background: var(--danger);
-  color: var(--white);
-  padding: 1px 6px;
-  border-radius: 10px;
-  font-size: 0.72rem;
-}
-
-.topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* HALAMAN 1: POS WORKSPACE (KERANJANG TERKUNCI) */
-.pos-workspace {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 1fr 370px;
-  height: 100%;
-  overflow: hidden;
-}
-
-.catalog-pane {
-  padding: 12px 16px;
-  overflow-y: auto;
-  height: 100%;
-}
-
-.catalog-toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-  position: sticky;
-  top: 0;
-  background: var(--sage-bg);
-  padding: 6px 0 8px;
-  z-index: 10;
-}
-
-.category-pills {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-}
-
-.cat-pill {
-  padding: 5px 12px;
-  border-radius: 16px;
-  border: 1px solid var(--border);
-  background: var(--white);
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.cat-pill.active {
-  background: var(--forest-green);
-  color: var(--white);
-  border-color: var(--forest-green);
-}
-
-#search-menu {
-  max-width: 190px;
-  padding: 6px 10px;
-  font-size: 0.82rem;
-}
-
-/* GRID MENU PRODUK UKURAN KECIL (TEKS SAJA) */
-.compact-menu-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
-  gap: 8px;
-  padding-bottom: 24px;
-}
-
-.small-menu-card {
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--forest-green);
-  border-radius: 9px;
-  padding: 10px 11px;
-  cursor: pointer;
-  transition: transform 0.12s, background 0.15s;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 74px;
-}
-
-.small-menu-card:hover {
-  background: var(--sage-surface);
-}
-
-.small-menu-card:active {
-  transform: scale(0.97);
-}
-
-.small-menu-cat {
-  font-size: 0.68rem;
-  color: var(--text-muted);
-  margin-bottom: 3px;
-}
-
-.small-menu-title {
-  font-size: 0.82rem;
-  font-weight: 700;
-  line-height: 1.25;
-  margin-bottom: 6px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.small-menu-price {
-  font-size: 0.84rem;
-  font-weight: 700;
-  color: var(--forest-green);
-}
-
-/* KERANJANG KANAN TERKUNCI */
-.locked-cart-pane {
-  background: var(--sage-surface);
-  border-left: 2px solid var(--forest-green);
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-  padding: 10px 12px;
-}
-
-.cart-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.source-pill {
-  background: var(--forest-green);
-  color: var(--white);
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 6px;
-  margin-left: 5px;
-}
-
-.cart-scroll-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: 8px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.cart-row-item {
-  background: var(--white);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 6px 9px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px;
-}
-
-.qty-box {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.qty-btn {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--sage-surface);
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.cart-checkout-box {
-  border-top: 1px solid var(--border);
-  padding-top: 8px;
-  flex-shrink: 0;
-}
-
-.mini-grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px;
-  margin-bottom: 6px;
-}
-
-.form-group label {
-  display: block;
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  margin-bottom: 2px;
-}
-
-input, select {
-  width: 100%;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  font-size: 0.82rem;
-  background: var(--white);
-  color: var(--text-main);
-}
-
-input[readonly] {
-  background: var(--sage-light);
-  font-weight: 700;
-  color: var(--forest-dark);
-}
-
-.price-summary {
-  background: var(--white);
-  padding: 7px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  margin-bottom: 8px;
-}
-
-.sum-line {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.8rem;
-  margin-bottom: 2px;
-}
-.sum-line.disc { color: var(--success); font-weight: 600; }
-.sum-line.grand { font-size: 0.96rem; font-weight: 700; color: var(--forest-green); margin-top: 3px; }
-
-.action-row {
-  display: grid;
-  grid-template-columns: 1fr 1.2fr;
-  gap: 7px;
-}
-
-/* HALAMAN LAIN (PESAN CEPAT, RIWAYAT, PROMO) */
-.padded-page {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px;
-}
-
-.page-card {
-  background: var(--white);
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  padding: 18px;
-  max-width: 1280px;
-  margin: 0 auto;
-}
-
-.card-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 14px;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding-bottom: 10px;
-  border-bottom: 2px solid var(--sage-bg);
-}
-
-.online-orders-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 14px;
-}
-
-.online-order-card {
-  background: var(--sage-surface);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--forest-green);
-  border-radius: 12px;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.proof-thumb {
-  width: 100%;
-  height: 110px;
-  object-fit: cover;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  cursor: pointer;
-}
-
-.promo-cards-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
-}
-
-.promo-card {
-  background: var(--sage-surface);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--forest-green);
-  border-radius: 10px;
-  padding: 14px;
-}
-
-.table-wrap { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
-th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--sage-bg); }
-th { background: var(--forest-green); color: var(--white); }
-
-/* BUTTONS */
-.btn {
-  padding: 8px 12px;
-  border-radius: 8px;
-  border: none;
-  font-weight: 600;
-  font-size: 0.83rem;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-}
-.btn-primary { background: var(--forest-green); color: var(--white); }
-.btn-primary:hover { background: var(--forest-dark); }
-.btn-outline { background: var(--white); border: 1px solid var(--forest-green); color: var(--forest-green); }
-.btn-light { background: var(--sage-bg); color: var(--forest-dark); }
-.btn-danger { background: var(--danger); color: var(--white); }
-.btn-sm { padding: 5px 9px; font-size: 0.78rem; }
-.btn-xs { padding: 3px 7px; font-size: 0.74rem; }
-.btn-block { width: 100%; }
-
-/* MODAL & RECEIPT PAPER */
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(20, 30, 24, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  z-index: 950;
-}
-
-.modal-card {
-  background: var(--white);
-  width: 100%;
-  max-width: 400px;
-  padding: 18px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  max-height: 92vh;
-  overflow-y: auto;
-}
-
-.modal-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.btn-close {
-  background: var(--sage-surface);
-  border: 1px solid var(--border);
-  padding: 4px 10px;
-  border-radius: 8px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.receipt-paper {
-  background: #fffdf7;
-  border: 1px dashed #999;
-  padding: 12px;
-  font-family: 'Courier New', monospace;
-  font-size: 0.78rem;
-  line-height: 1.45;
-  color: #111;
-}
-
-.toast {
-  position: fixed;
-  bottom: 16px;
-  left: 16px;
-  background: var(--forest-dark);
-  color: var(--white);
-  padding: 9px 15px;
-  border-radius: 9px;
-  z-index: 1000;
-  font-size: 0.84rem;
-}
-
-/* PRINT 58MM BROWSER FALLBACK */
-.print-only { display: none; }
-@media print {
-  body * { visibility: hidden; }
-  #browser-print-area, #browser-print-area * { visibility: visible; }
-  #browser-print-area {
-    display: block !important;
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 58mm;
-    font-family: monospace;
-    font-size: 11px;
-    color: #000;
-  }
-}
-
-/* DUKUNGAN MOBILE & TABLET POSISI MIRING (LANDSCAPE) */
-@media (max-width: 960px) and (orientation: landscape) {
-  .topbar { padding: 5px 10px; }
-  .top-tab { padding: 5px 9px; font-size: 0.78rem; }
-  .pos-workspace { grid-template-columns: 1fr 315px; }
-  .catalog-pane { padding: 8px 10px; }
-  .compact-menu-grid { grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 7px; }
-  .small-menu-thumb { height: 58px; }
-  .locked-cart-pane { padding: 7px 9px; }
-  input, select { padding: 4px 7px; font-size: 0.78rem; }
-  .form-group label { font-size: 0.68rem; }
-}
-
-@media (max-width: 720px) and (orientation: portrait) {
-  html, body { overflow: auto; }
-  .app-shell { height: auto; min-height: 100vh; overflow: visible; }
-  .pos-workspace { grid-template-columns: 1fr; height: auto; overflow: visible; }
-  .locked-cart-pane { position: sticky; bottom: 0; height: auto; border-left: none; border-top: 2px solid var(--forest-green); }
-}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kasir POS - Coffee Shop</title>
+  <link rel="stylesheet" href="css/pos.css" />
+</head>
+<body>
+  <!-- LAYAR LOGIN KASIR -->
+  <div id="login-screen" class="login-screen">
+    <div class="login-box">
+      <div class="login-logo" id="login-shop-logo">☕</div>
+      <h2 id="login-shop-name">Kasir Coffee Shop</h2>
+      <p id="login-shop-address" class="muted">Masukkan PIN Kasir untuk memulai shift</p>
+
+      <input
+        type="password"
+        id="pin-input"
+        class="pin-input"
+        maxlength="10"
+        inputmode="numeric"
+        placeholder="••••"
+        autocomplete="off"
+      />
+
+      <button type="button" id="btn-login" class="btn btn-primary btn-block">
+        Masuk Kasir
+      </button>
+
+      <p id="login-error" style="color:#dc2626; font-size:13px; margin-top:10px; display:none;"></p>
+      <p id="login-sync-info" class="muted" style="font-size:11px; margin-top:12px;"></p>
+    </div>
+  </div>
+
+  <!-- APLIKASI UTAMA POS -->
+  <div id="app-container" style="display:none;">
+    <header class="pos-topbar">
+      <div class="topbar-left">
+        <strong id="topbar-shop-name">Coffee Shop</strong>
+        <span id="topbar-cashier" class="badge">Kasir: -</span>
+      </div>
+
+      <nav class="topbar-nav">
+        <button type="button" class="nav-btn active" data-page="page-pos">Kasir</button>
+        <button type="button" class="nav-btn" data-page="page-history">Riwayat Hari Ini</button>
+        <button type="button" class="nav-btn" data-page="page-wifi">Bayar WiFi</button>
+      </nav>
+
+      <div class="topbar-right">
+        <span id="pos-sync-status" class="sync-badge offline">Offline</span>
+        <button type="button" id="btn-manual-sync" class="btn btn-secondary btn-sm">Sync</button>
+        <button type="button" id="btn-logout" class="btn btn-danger btn-sm">Keluar</button>
+      </div>
+    </header>
+
+    <!-- HALAMAN 1: KASIR -->
+    <main id="page-pos" class="pos-page">
+      <div class="pos-grid">
+        <section class="pos-menu-panel">
+          <div class="pos-toolbar">
+            <input type="text" id="menu-search" placeholder="Cari menu..." />
+            <button type="button" id="btn-check-online" class="btn btn-primary">Cek Pesanan Baru</button>
+          </div>
+          <div id="category-tabs" class="category-tabs"></div>
+          <div id="menu-grid" class="menu-grid"></div>
+        </section>
+
+        <aside class="pos-cart-panel">
+          <div class="cart-header">
+            <h3>Pesanan</h3>
+            <button type="button" id="btn-clear-cart" class="btn btn-sm btn-danger">Reset</button>
+          </div>
+
+          <div class="form-group">
+            <input type="text" id="customer-name" placeholder="Nama Pelanggan / Meja (opsional)" />
+          </div>
+
+          <div id="cart-items" class="cart-items"></div>
+
+          <div class="form-group">
+            <label for="promo-select" style="font-size:12px; font-weight:600; display:block; margin-bottom:4px;">Promo / Diskon:</label>
+            <select id="promo-select">
+              <option value="">-- Tanpa Promo --</option>
+            </select>
+          </div>
+
+          <div class="cart-totals">
+            <div class="row"><span>Subtotal</span><span id="subtotal-amount">Rp 0</span></div>
+            <div class="row"><span>Diskon</span><span id="discount-amount">- Rp 0</span></div>
+            <div class="row total"><span>Total</span><span id="total-amount">Rp 0</span></div>
+          </div>
+
+          <div class="payment-section">
+            <div class="payment-methods">
+              <label><input type="radio" name="payMethod" value="Tunai" checked /> Tunai</label>
+              <label><input type="radio" name="payMethod" value="QRIS" /> QRIS</label>
+            </div>
+
+            <div id="cash-payment-box">
+              <input type="number" id="cash-received" placeholder="Uang diterima (Rp)" min="0" />
+              <div class="quick-cash">
+                <button type="button" class="quick-cash-btn" data-val="exact">Uang Pas</button>
+                <button type="button" class="quick-cash-btn" data-val="20000">20rb</button>
+                <button type="button" class="quick-cash-btn" data-val="50000">50rb</button>
+                <button type="button" class="quick-cash-btn" data-val="100000">100rb</button>
+              </div>
+              <div class="row"><span>Kembalian</span><strong id="cash-change">Rp 0</strong></div>
+            </div>
+
+            <div id="qris-payment-box" style="display:none; text-align:center; padding:8px 0;">
+              <img id="qris-image" src="" alt="QRIS" style="max-width:160px; display:none; margin:0 auto; border-radius:8px;" />
+              <small id="qris-placeholder" class="muted">QRIS belum diatur di Aplikasi HPP</small>
+            </div>
+
+            <button type="button" id="btn-checkout" class="btn btn-primary btn-block" style="margin-top:10px;">
+              Proses Bayar & Cetak Struk
+            </button>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- HALAMAN 2: RIWAYAT TRANSAKSI HARIAN -->
+    <main id="page-history" class="pos-page" style="display:none;">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+          <div>
+            <h2>Riwayat Pesanan Hari Ini</h2>
+            <p id="pos-history-summary" class="muted">Memuat riwayat...</p>
+            <small class="muted">*Riwayat kasir otomatis terhapus setiap berganti hari. Rekap bulanan tetap tersimpan di Aplikasi HPP.</small>
+          </div>
+          <button type="button" id="btn-export-daily-csv" class="btn btn-secondary">Download CSV Hari Ini</button>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>No. Struk</th>
+                <th>Waktu</th>
+                <th>Pelanggan</th>
+                <th>Menu</th>
+                <th>Metode</th>
+                <th>Total</th>
+                <th>Status</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="pos-history-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+
+    <!-- HALAMAN 3: PEMBAYARAN WIFI -->
+    <main id="page-wifi" class="pos-page" style="display:none;">
+      <div class="card" style="max-width:600px; margin:0 auto;">
+        <h2>Pembayaran Tagihan WiFi</h2>
+        <p class="muted">Masukkan ID Pelanggan WiFi untuk cek & bayar tagihan</p>
+        <div style="display:flex; gap:8px; margin-top:12px;">
+          <input type="text" id="wifi-customer-id" placeholder="Masukkan ID Pelanggan..." />
+          <button type="button" id="btn-check-wifi" class="btn btn-primary">Cek Tagihan</button>
+        </div>
+        <div id="wifi-result-box" style="margin-top:16px;"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL PESANAN ONLINE MASUK -->
+  <div id="online-orders-modal" class="modal" style="display:none;">
+    <div class="modal-content">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3>Pesanan Online Baru</h3>
+        <button type="button" id="btn-close-online" class="btn btn-sm btn-danger">Tutup</button>
+      </div>
+      <div id="online-orders-list"></div>
+    </div>
+  </div>
+
+  <!-- AREA CETAK STRUK 58MM -->
+  <div id="receipt-print-area"></div>
+
+  <script src="js/pos-sync.js"></script>
+  <script src="js/pos-app.js"></script>
+  <script src="js/wifi-billing.js"></script>
+</body>
+</html>
