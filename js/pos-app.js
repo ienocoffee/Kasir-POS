@@ -8,18 +8,18 @@ function formatRupiah(num) {
   return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
 }
 
-// Mengambil semua kemungkinan nilai PIN dari objek karyawan
 function extractEmployeePins(emp) {
   if (!emp || typeof emp !== 'object') return [];
   const candidates = [
     emp.pin,
+    emp.PIN,
     emp.cashierPin,
     emp.pinKasir,
+    emp.PIN_Kasir,
     emp.kodePin,
     emp.kode_pin,
     emp.password,
-    emp.passcode,
-    emp.PIN
+    emp.passcode
   ];
 
   const validPins = new Set();
@@ -28,7 +28,6 @@ function extractEmployeePins(emp) {
       const str = String(val).trim();
       if (str !== '') {
         validPins.add(str);
-        // Antisipasi Google Sheets yang menghapus angka 0 di depan (misal "0123" -> "123")
         if (/^\d+$/.test(str)) {
           validPins.add(str.padStart(4, '0'));
           validPins.add(String(Number(str)));
@@ -39,7 +38,6 @@ function extractEmployeePins(emp) {
   return Array.from(validPins);
 }
 
-// Fallback membaca data karyawan dari localStorage HPP jika berada di browser yang sama
 function loadEmployeesFromLocalHppFallback() {
   if (posState.employees && posState.employees.length > 0) return;
   try {
@@ -50,7 +48,9 @@ function loadEmployeesFromLocalHppFallback() {
       if (!raw || !raw.startsWith('{')) continue;
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed.employees) && parsed.employees.length > 0) {
-        posState.employees = parsed.employees;
+        posState.employees = typeof normalizeEmployeesList === 'function'
+          ? normalizeEmployeesList(parsed.employees)
+          : parsed.employees;
         if (!posState.syncUrl && parsed.syncUrl) posState.syncUrl = parsed.syncUrl;
         if (parsed.shopProfile) posState.shopProfile = { ...posState.shopProfile, ...parsed.shopProfile };
         savePosState();
@@ -69,13 +69,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   updateLoginScreenBranding();
   checkLoginSession();
 
+  // Langsung tarik data karyawan & menu saat aplikasi dibuka
   if (posState.syncUrl) {
-    const urlInput = document.getElementById('pos-sync-url');
-    if (urlInput) urlInput.value = posState.syncUrl;
     await syncWithCloud(true);
     updateLoginScreenBranding();
   }
 
+  // Auto-sync latar belakang setiap 30 detik
   setInterval(() => {
     if (posState.syncUrl) syncWithCloud(true);
   }, 30000);
@@ -94,13 +94,17 @@ function updateLoginScreenBranding() {
     addrEl.textContent = posState.shopProfile.address;
   }
   if (logoEl && posState.shopProfile?.logo) {
-    logoEl.innerHTML = `<img src="${posState.shopProfile.logo}" alt="Logo" />`;
+    logoEl.innerHTML = `<img src="${posState.shopProfile.logo}" alt="Logo" style="max-height:56px; border-radius:8px;" />`;
   }
   if (infoEl) {
-    const empCount = (posState.employees || []).length;
-    infoEl.textContent = empCount > 0
-      ? `Siap digunakan • ${empCount} karyawan terdaftar.`
-      : (posState.syncUrl ? 'Terhubung Cloud • Menunggu data karyawan dari HPP.' : 'URL Cloud belum diatur.');
+    const emps = posState.employees || [];
+    if (emps.length > 0) {
+      infoEl.textContent = `Siap • ${emps.length} karyawan terdaftar (${emps.map(e => e.name).join(', ')})`;
+    } else if (posState.syncUrl) {
+      infoEl.textContent = 'Terhubung Cloud • Memuat data karyawan...';
+    } else {
+      infoEl.textContent = 'URL Web App belum diisi di pos-sync.js';
+    }
   }
 }
 
@@ -119,25 +123,6 @@ function checkLoginSession() {
 }
 
 function bindPosEvents() {
-  document.getElementById('btn-toggle-cloud')?.addEventListener('click', () => {
-    const box = document.getElementById('cloud-setup-box');
-    if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
-  });
-
-  document.getElementById('btn-save-cloud')?.addEventListener('click', async () => {
-    const urlVal = document.getElementById('pos-sync-url')?.value.trim();
-    if (!urlVal) return alert('Tempel URL Web App terlebih dahulu.');
-    posState.syncUrl = urlVal;
-    savePosState();
-    const ok = await syncWithCloud(false);
-    updateLoginScreenBranding();
-    if (ok) {
-      alert(`Berhasil! Ditemukan ${(posState.employees || []).length} data karyawan.`);
-    } else {
-      alert('Gagal terhubung ke Cloud. Periksa URL Web App Anda.');
-    }
-  });
-
   document.getElementById('btn-login')?.addEventListener('click', handleLogin);
   document.getElementById('pin-input')?.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') handleLogin();
@@ -235,11 +220,19 @@ async function handleLogin() {
     return;
   }
 
-  // Jika data karyawan belum ada, coba tarik dari cloud dulu saat tombol masuk ditekan
-  if ((!posState.employees || posState.employees.length === 0) && posState.syncUrl) {
-    if (btnLogin) btnLogin.textContent = 'Memeriksa PIN...';
+  loadEmployeesFromLocalHppFallback();
+
+  // Tarik data terbaru dari Cloud saat login ditekan agar perubahan PIN di HPP langsung terbaca
+  if (posState.syncUrl) {
+    if (btnLogin) {
+      btnLogin.disabled = true;
+      btnLogin.textContent = 'Memeriksa PIN...';
+    }
     await syncWithCloud(true);
-    if (btnLogin) btnLogin.textContent = 'Masuk Kasir';
+    if (btnLogin) {
+      btnLogin.disabled = false;
+      btnLogin.textContent = 'Masuk Kasir';
+    }
   }
 
   const employees = posState.employees || [];
@@ -250,17 +243,20 @@ async function handleLogin() {
     return pins.includes(rawPin) || pins.includes(normalizedInput);
   });
 
-  // Fallback PIN 1234 hanya jika belum ada karyawan sama sekali
-  if (!foundEmp && employees.length === 0 && rawPin === '1234') {
-    foundEmp = { id: 'EMP-01', name: 'Kasir Utama', role: 'Kasir', pin: '1234' };
+  // Fallback PIN 1234 jika karyawan belum memiliki PIN sama sekali
+  const anyEmployeeHasPin = employees.some(e => extractEmployeePins(e).length > 0);
+  if (!foundEmp && !anyEmployeeHasPin && rawPin === '1234') {
+    foundEmp = employees[0] || { id: 'EMP-01', name: 'Kasir Utama', role: 'Kasir', pin: '1234' };
   }
 
   if (!foundEmp) {
     if (errEl) {
-      if (employees.length === 0) {
-        errEl.textContent = 'Data karyawan belum masuk. Klik tombol "Sinkronisasi Data Karyawan (Cloud)" di bawah.';
+      if (!posState.syncUrl) {
+        errEl.textContent = 'URL Web App belum diisi di pos-sync.js.';
+      } else if (employees.length === 0) {
+        errEl.textContent = 'Data karyawan di Cloud kosong atau gagal ditarik. Pastikan izin akses Apps Script = Anyone.';
       } else {
-        errEl.textContent = `PIN tidak cocok (${employees.length} karyawan terdaftar). Periksa PIN di Aplikasi HPP.`;
+        errEl.textContent = `PIN tidak cocok untuk karyawan (${employees.map(e => e.name).join(', ')}).`;
       }
       errEl.style.display = 'block';
     }
@@ -269,8 +265,8 @@ async function handleLogin() {
 
   posState.currentCashier = {
     id: foundEmp.id || 'EMP-' + Date.now(),
-    name: foundEmp.name || foundEmp.nama || 'Kasir',
-    role: foundEmp.role || foundEmp.jabatan || 'Kasir',
+    name: foundEmp.name || 'Kasir',
+    role: foundEmp.role || 'Kasir',
     loginTime: new Date().toISOString()
   };
 
@@ -574,9 +570,10 @@ async function openOnlineOrdersModal() {
     const url = `${posState.syncUrl}${posState.syncUrl.includes('?') ? '&' : '?'}action=getAllData&t=${Date.now()}`;
     const res = await fetch(url);
     const json = await res.json();
+    const cloud = (json && json.data) ? json.data : json;
 
-    const allTx = json?.data?.transactions || [];
-    const cloudProcessed = json?.data?.processedOnlineIds || [];
+    const allTx = cloud?.transactions || [];
+    const cloudProcessed = cloud?.processedOnlineIds || [];
     const localProcessed = posState.processedOnlineIds || [];
     const processedSet = new Set([...cloudProcessed, ...localProcessed]);
     const todayStr = getTodayDateString();
